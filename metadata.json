@@ -1,0 +1,6 @@
+{
+  "name": "Diabetes Prediction Center",
+  "description": "An interactive, user-friendly Diabetes Risk Predictor offering both a Simple & Friendly Wellness mode and a Clinical diagnostic suite with interactive PIMA logistic regression coefficients and standalone Python download tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

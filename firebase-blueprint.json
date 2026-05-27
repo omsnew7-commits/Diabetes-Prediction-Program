@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "MoodEntry": {
+      "title": "MoodEntry",
+      "description": "A single daily wellness entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique entry identifier" },
+        "timestamp": { "type": "string", "description": "ISO format save stamp" },
+        "date": { "type": "string", "description": "Calendar date string YYYY-MM-DD" },
+        "moodId": { "type": "string", "description": "Reference ID for pre-seeded emotional states" },
+        "note": { "type": "string", "description": "Mindfulness reflection note writeup" },
+        "activities": { "type": "array", "description": "Arr of tag IDs associated with this entry" },
+        "energyLevel": { "type": "integer", "description": "Ground wellness metric 1-5" },
+        "sleepHours": { "type": "number", "description": "Number of hours rested" },
+        "userId": { "type": "string", "description": "Assigned unique Google owner UID" }
+      },
+      "required": ["id", "timestamp", "date", "moodId", "activities", "energyLevel", "sleepHours", "userId"]
+    },
+    "CustomTag": {
+      "title": "CustomTag",
+      "description": "Dynamic custom tag defined by the user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique tag identifier" },
+        "label": { "type": "string", "description": "Tag label" },
+        "color": { "type": "string", "description": "Preferred visual highlight color code" },
+        "userId": { "type": "string", "description": "Assigned unique Google owner UID" }
+      },
+      "required": ["id", "label", "color", "userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/entries/{entryId}": {
+      "schema": "MoodEntry",
+      "description": "Individual daily emotional journals for a user"
+    },
+    "/users/{userId}/tags/{tagId}": {
+      "schema": "CustomTag",
+      "description": "Unique custom tags defined by a user"
+    }
+  }
+}

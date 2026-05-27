@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprint for MoodEntry
+    function isValidMoodEntry(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && data.date is string && data.date.size() <= 10
+        && data.moodId is string && data.moodId.size() <= 64
+        && data.activities is list && data.activities.size() <= 100
+        && (data.activities.size() == 0 || data.activities[0] is string)
+        && data.energyLevel is int && data.energyLevel >= 1 && data.energyLevel <= 5
+        && (data.sleepHours is float || data.sleepHours is int) && data.sleepHours >= 0 && data.sleepHours <= 24
+        && data.userId == request.auth.uid
+        && (!('note' in data) || (data.note is string && data.note.size() <= 5000));
+    }
+
+    // Validation Blueprint for CustomTag
+    function isValidCustomTag(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.label is string && data.label.size() <= 100
+        && data.color is string && data.color.size() <= 32
+        && data.userId == request.auth.uid;
+    }
+
+    // Relational entries sub-collection rules
+    match /users/{userId}/entries/{entryId} {
+      // 8. Secure List Queries: explicit relational evaluations
+      allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+      
+      // Target document operations (get, create, update, delete)
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+      
+      allow create: if isVerifiedOwner(userId) 
+        && isValidId(userId) 
+        && isValidId(entryId) 
+        && isValidMoodEntry(incoming())
+        && incoming().keys().hasAll(['id', 'timestamp', 'date', 'moodId', 'activities', 'energyLevel', 'sleepHours', 'userId'])
+        && (incoming().keys().size() == 8 || (incoming().keys().size() == 9 && 'note' in incoming()));
+        
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(entryId)
+        && isValidMoodEntry(incoming())
+        // named Action: updateEntry with strictly constrained affected keys
+        && incoming().diff(existing()).affectedKeys().hasOnly(['timestamp', 'moodId', 'note', 'activities', 'energyLevel', 'sleepHours']);
+        
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(entryId);
+    }
+
+    // Relational tags sub-collection rules
+    match /users/{userId}/tags/{tagId} {
+      allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+      
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(tagId);
+      
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(tagId)
+        && isValidCustomTag(incoming())
+        && incoming().keys().hasAll(['id', 'label', 'color', 'userId'])
+        && incoming().keys().size() == 4;
+        
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(tagId)
+        && isValidCustomTag(incoming())
+        // named Action: updateTag with strictly constrained affected keys
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'color']);
+        
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(tagId);
+    }
+  }
+}
